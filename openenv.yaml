@@ -1,0 +1,80 @@
+name: ai-attention-manager
+description: >
+  RL environment where an agent learns to manage incoming notifications
+  to maximize user focus and minimize stress. Simulates realistic digital-life
+  notification streams with work emails, social media, promotions, and urgent messages.
+
+version: "1.0.0"
+
+environment:
+  class: environment.attention_env.AttentionEnv
+  observation_space:
+    focus_level: {type: float, min: 0, max: 100}
+    stress_level: {type: float, min: 0, max: 100}
+    time_step: {type: int}
+    total_steps: {type: int}
+    notification:
+      app: {type: string}
+      source_category: {type: string}
+      type: {type: string, enum: [urgent, social, promotional]}
+      priority: {type: float, min: 0, max: 1}
+      timestamp: {type: int}
+      description: {type: string}
+    action_history: {type: list, items: string, max_length: 5}
+    done: {type: bool}
+  action_space:
+    type: discrete
+    n: 4
+    actions:
+      0: show_now
+      1: delay
+      2: batch
+      3: ignore
+
+tasks:
+  - name: easy
+    class: tasks.easy.EasyTask
+    difficulty: easy
+    description: >
+      Clear distinction between urgent and non-important notifications.
+      Mostly promotional noise with obvious urgent items.
+    seed: 42
+    num_notifications: 35
+
+  - name: medium
+    class: tasks.medium.MediumTask
+    difficulty: medium
+    description: >
+      Mixed signals with moderate ambiguity. Work and social notifications
+      have overlapping priority ranges.
+    seed: 123
+    num_notifications: 40
+
+  - name: hard
+    class: tasks.hard.HardTask
+    difficulty: hard
+    description: >
+      Highly noisy stream with conflicting priorities. Priority scores
+      have significant noise making optimal decisions challenging.
+    seed: 999
+    num_notifications: 50
+
+grading:
+  scale: [0.0, 1.0]
+  components:
+    - name: focus_maintenance
+      weight: 0.25
+      description: Final focus level normalized to [0, 1]
+    - name: stress_management
+      weight: 0.25
+      description: Inverse of final stress level
+    - name: urgent_handling
+      weight: 0.30
+      description: Fraction of urgent notifications shown immediately
+    - name: interruption_efficiency
+      weight: 0.20
+      description: Avoiding unnecessary show_now on low-priority items
+
+baseline:
+  agent: baseline.agent.baseline_agent
+  description: Rule-based heuristic that uses priority thresholds and focus level
