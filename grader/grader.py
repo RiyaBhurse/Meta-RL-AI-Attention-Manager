@@ -24,7 +24,7 @@ def grade_episode(env, episode_log: List[dict], difficulty: str = "easy") -> flo
     """
     num_steps = len(episode_log)
     if num_steps == 0:
-        return 0.0
+        return 0.0001
 
     # 1. Focus score (0-0.25): final focus normalized
     focus_score = (env.focus / 100.0) * 0.25
@@ -70,4 +70,5 @@ def grade_episode(env, episode_log: List[dict], difficulty: str = "easy") -> flo
     elif difficulty == "hard":
         total_score = min(1.0, total_score * 1.1)
 
-    return round(max(0.0, min(1.0, total_score)), 4)
+    # Clamp to open interval (0, 1) — scores must be strictly between 0 and 1
+    return round(max(0.0001, min(0.9999, total_score)), 4)
