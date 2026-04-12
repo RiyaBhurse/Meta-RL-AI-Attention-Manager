@@ -76,7 +76,7 @@ tasks:
     num_notifications: 50
 
 grading:
-  scale: [0.0, 1.0]
+  scale: [0.001, 0.999]
   components:
     - name: focus_maintenance
       weight: 0.25
