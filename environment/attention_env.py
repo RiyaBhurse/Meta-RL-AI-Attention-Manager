@@ -3,9 +3,10 @@ AttentionEnv: OpenEnv-compatible RL environment for smart notification managemen
 
 The agent receives a stream of notifications and must decide how to handle each one
 (show_now, delay, batch, ignore) to maximize user focus and minimize stress.
+
+Implements the full OpenEnv spec: step(), reset(), state() with typed Pydantic models.
 """
 
-from dataclasses import asdict
 from typing import Any, List, Optional, Tuple
 
 from data.scenarios import generate_episode, notification_to_dict, Notification
@@ -14,20 +15,21 @@ from environment.dynamics import (
     compute_focus_delta, compute_stress_delta,
     natural_recovery, compute_reward, clamp,
 )
+from models import Observation, Action, Reward, StepInfo, NotificationModel
 
 
 class AttentionEnv:
     """
     OpenEnv-compatible RL environment for attention management.
 
-    Observation space:
+    Observation space (typed: models.Observation):
         - focus_level: float [0, 100]
         - stress_level: float [0, 100]
         - time_step: int
-        - notification: dict with app, type, priority, description
+        - notification: NotificationModel with app, type, priority, description
         - action_history: list of last 5 actions
 
-    Action space:
+    Action space (typed: models.Action):
         0 = show_now
         1 = delay
         2 = batch
@@ -138,7 +140,7 @@ class AttentionEnv:
         return self._get_obs(), reward, self.done, info
 
     def state(self) -> dict:
-        """Return current environment state."""
+        """Return current environment state (OpenEnv spec)."""
         return self._get_obs()
 
     def _get_obs(self) -> dict:
@@ -161,3 +163,19 @@ class AttentionEnv:
             "action_history": recent_actions,
             "done": self.done,
         }
+
+    def get_typed_observation(self) -> Observation:
+        """Return current observation as a typed Pydantic model."""
+        obs = self._get_obs()
+        notif_model = None
+        if obs["notification"] is not None:
+            notif_model = NotificationModel(**obs["notification"])
+        return Observation(
+            focus_level=obs["focus_level"],
+            stress_level=obs["stress_level"],
+            time_step=obs["time_step"],
+            total_steps=obs["total_steps"],
+            notification=notif_model,
+            action_history=obs["action_history"],
+            done=obs["done"],
+        )
