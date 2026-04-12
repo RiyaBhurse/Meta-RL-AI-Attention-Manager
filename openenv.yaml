@@ -1,35 +1,51 @@
 name: ai-attention-manager
 description: >
-  RL environment where an agent learns to manage incoming notifications
-  to maximize user focus and minimize stress. Simulates realistic digital-life
-  notification streams with work emails, social media, promotions, and urgent messages.
+  RL environment where an AI agent manages a realistic stream of digital
+  notifications (Slack, email, social media, urgent calls) to maximize
+  user focus and minimize cognitive stress. Models a genuine task that
+  knowledge workers perform every day.
 
 version: "1.0.0"
 
+tags:
+  - openenv
+
 environment:
   class: environment.attention_env.AttentionEnv
+  models:
+    observation: models.Observation
+    action: models.Action
+    reward: models.Reward
   observation_space:
-    focus_level: {type: float, min: 0, max: 100}
-    stress_level: {type: float, min: 0, max: 100}
-    time_step: {type: int}
-    total_steps: {type: int}
+    focus_level: {type: float, min: 0, max: 100, description: "Current cognitive focus"}
+    stress_level: {type: float, min: 0, max: 100, description: "Current stress level"}
+    time_step: {type: int, description: "Current step in episode"}
+    total_steps: {type: int, description: "Total notifications in episode"}
     notification:
-      app: {type: string}
-      source_category: {type: string}
+      app: {type: string, description: "Source application"}
+      source_category: {type: string, enum: [urgent, work, social, promotional]}
       type: {type: string, enum: [urgent, social, promotional]}
-      priority: {type: float, min: 0, max: 1}
-      timestamp: {type: int}
-      description: {type: string}
-    action_history: {type: list, items: string, max_length: 5}
-    done: {type: bool}
+      priority: {type: float, min: 0, max: 1, description: "Priority score"}
+      timestamp: {type: int, description: "Arrival step"}
+      description: {type: string, description: "Human-readable description"}
+    action_history: {type: list, items: string, max_length: 5, description: "Last 5 actions"}
+    done: {type: bool, description: "Episode complete flag"}
   action_space:
     type: discrete
     n: 4
     actions:
-      0: show_now
-      1: delay
-      2: batch
-      3: ignore
+      0: {name: show_now, description: "Immediately display notification"}
+      1: {name: delay, description: "Hold for later delivery"}
+      2: {name: batch, description: "Group with similar notifications"}
+      3: {name: ignore, description: "Suppress entirely"}
+  reward:
+    type: continuous
+    range: [-1.0, 1.0]
+    components:
+      - {name: focus_maintenance, weight: 0.3, description: "Reward for maintaining high focus"}
+      - {name: stress_penalty, weight: 0.3, description: "Penalty for high stress levels"}
+      - {name: decision_quality, weight: 0.3, description: "Bonus for matching action to notification urgency"}
+      - {name: interruption_penalty, weight: 0.1, description: "Penalty for unnecessary interruptions during deep focus"}
 
 tasks:
   - name: easy
@@ -37,7 +53,7 @@ tasks:
     difficulty: easy
     description: >
       Clear distinction between urgent and non-important notifications.
-      Mostly promotional noise with obvious urgent items.
+      35 notifications with zero priority noise. Optimal policy is nearly deterministic.
     seed: 42
     num_notifications: 35
 
@@ -45,8 +61,8 @@ tasks:
     class: tasks.medium.MediumTask
     difficulty: medium
     description: >
-      Mixed signals with moderate ambiguity. Work and social notifications
-      have overlapping priority ranges.
+      Mixed signals with moderate ambiguity. 40 notifications with 0.15 priority noise.
+      Work and social notifications have overlapping priority ranges.
     seed: 123
     num_notifications: 40
 
@@ -54,8 +70,8 @@ tasks:
     class: tasks.hard.HardTask
     difficulty: hard
     description: >
-      Highly noisy stream with conflicting priorities. Priority scores
-      have significant noise making optimal decisions challenging.
+      Noisy stream with conflicting priorities. 50 notifications with 0.30 priority noise.
+      Urgent items can appear low-priority and vice versa. Requires robust, context-aware policy.
     seed: 999
     num_notifications: 50
 
@@ -78,3 +94,14 @@ grading:
 baseline:
   agent: baseline.agent.baseline_agent
   description: Rule-based heuristic that uses priority thresholds and focus level
+  scores:
+    easy: 0.9087
+    medium: 0.9451
+    hard: 0.9098
+
+inference:
+  script: inference.py
+  env_vars:
+    - API_BASE_URL
+    - MODEL_NAME
+    - HF_TOKEN
